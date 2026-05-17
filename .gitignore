@@ -29,3 +29,4 @@ config.yaml
 
 # Poetry
 poetry.lock
+.DS_Store
