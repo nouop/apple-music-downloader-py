@@ -1,0 +1,165 @@
+name: Windows Build
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version tag (e.g. v1.0.0)"
+        required: false
+        default: "dev"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+          pip install -e .
+
+      - name: Download external tools
+        shell: pwsh
+        run: |
+          $toolsDir = "dist\am-dl-windows\tools"
+          New-Item -ItemType Directory -Force -Path $toolsDir | Out-Null
+
+          # ffmpeg (gyan.dev essentials build)
+          Write-Host "Downloading ffmpeg..."
+          Invoke-WebRequest -Uri "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile "$env:TEMP\ffmpeg.zip"
+          Expand-Archive -Path "$env:TEMP\ffmpeg.zip" -DestinationPath "$env:TEMP\ffmpeg_extract" -Force
+          $ffmpegExe = Get-ChildItem -Path "$env:TEMP\ffmpeg_extract" -Recurse -Filter "ffmpeg.exe" | Select-Object -First 1
+          Copy-Item $ffmpegExe.FullName "$toolsDir\ffmpeg.exe"
+          Write-Host "ffmpeg: OK"
+
+          # mp4decrypt (Bento4)
+          Write-Host "Downloading mp4decrypt..."
+          try {
+            Invoke-WebRequest -Uri "https://www.bento4.com/downloads/Bento4-SDK-1-6-0-640.x86_64-microsoft-win32.zip" -OutFile "$env:TEMP\bento4.zip"
+            Expand-Archive -Path "$env:TEMP\bento4.zip" -DestinationPath "$env:TEMP\bento4_extract" -Force
+            $mp4decryptExe = Get-ChildItem -Path "$env:TEMP\bento4_extract" -Recurse -Filter "mp4decrypt.exe" | Select-Object -First 1
+            if ($mp4decryptExe) {
+              Copy-Item $mp4decryptExe.FullName "$toolsDir\mp4decrypt.exe"
+              Write-Host "mp4decrypt: OK"
+            }
+          } catch {
+            Write-Host "mp4decrypt: download failed (will need manual install)"
+          }
+
+          # MP4Box — 需要手动下载，这里创建一个占位说明
+          Write-Host "MP4Box must be downloaded manually from https://gpac.io/downloads/gpac-nightly-builds/"
+          "Download MP4Box from https://gpac.io/downloads/gpac-nightly-builds/ and place MP4Box.exe here" | Out-File -FilePath "$toolsDir\MP4Box-missing.txt"
+
+      - name: Build with PyInstaller
+        run: pyinstaller --clean --noconfirm am_downloader.spec
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          $releaseDir = "dist\am-dl-windows"
+
+          # 确保目录存在
+          New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+
+          # 复制 PyInstaller 产物
+          Copy-Item -Recurse -Force "dist\am-dl-portable\*" "$releaseDir\"
+
+          # 复制配置模板
+          Copy-Item -Force "config.yaml.example" "$releaseDir\config.yaml.example"
+
+          # 复制 wrapper 相关文件
+          if (Test-Path "agent.js") { Copy-Item -Force "agent.js" "$releaseDir\" }
+          if (Test-Path "agent-arm64.js") { Copy-Item -Force "agent-arm64.js" "$releaseDir\" }
+
+          # 创建 README
+          $readme = @(
+            "Apple Music Downloader - Windows Portable Edition",
+            "==================================================",
+            "",
+            "Quick Start:",
+            "  1. Copy config.yaml.example to config.yaml",
+            "  2. Edit config.yaml - fill in your media-user-token",
+            "  3. Ensure tools\ contains: ffmpeg.exe, MP4Box.exe, mp4decrypt.exe",
+            "  4. Run: am-dl.exe <Apple Music URL>",
+            "",
+            "Usage:",
+            "  am-dl.exe <url>                   Download album (default ALAC)",
+            "  am-dl.exe --atmos <url>           Download Dolby Atmos",
+            "  am-dl.exe --aac <url>             Download AAC-LC",
+            "  am-dl.exe --select <url>          Interactive track selection",
+            "  am-dl.exe --all-album <url>       Download all albums by artist",
+            "  am-dl.exe --search album keyword  Interactive search",
+            "",
+            "External Dependencies:",
+            "  - ffmpeg.exe  - animated artwork, format conversion",
+            "  - MP4Box.exe  - ALAC/Atmos muxing",
+            "  - mp4decrypt.exe - MV decryption",
+            "  - Wrapper service - FairPlay decryption (https://github.com/WorldObservationLog/wrapper)"
+          )
+          $readme | Out-File -FilePath "$releaseDir\README.txt" -Encoding UTF8
+
+      - name: Upload portable package
+        uses: actions/upload-artifact@v4
+        with:
+          name: am-dl-windows-portable
+          path: dist/am-dl-windows/
+          retention-days: 30
+
+      - name: Create Windows installer (if Inno Setup available)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          # 如果运行环境中安装了 Inno Setup，自动创建安装程序
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if ($iscc) {
+            iscc scripts/am-dl-setup.iss
+            Write-Host "Installer created: dist/am-dl-setup-*.exe"
+          } else {
+            Write-Host "Inno Setup not available — skipping installer creation"
+            Write-Host "To create installer locally: install Inno Setup and run: iscc scripts/am-dl-setup.iss"
+          }
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: am-dl-windows-installer
+          path: dist/am-dl-setup-*.exe
+          retention-days: 30
+
+  # Create GitHub Release (on tag push)
+  release:
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: am-dl-windows-portable
+          path: am-dl-windows-portable
+
+      - name: Create ZIP archive
+        run: |
+          cd am-dl-windows-portable
+          zip -r ../am-dl-windows-portable.zip .
+          cd ..
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            am-dl-windows-portable.zip
+          draft: true
+          generate_release_notes: true
