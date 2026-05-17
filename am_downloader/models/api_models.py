@@ -50,6 +50,7 @@ class RelationshipData(BaseModel):
 
 class RelationshipList(BaseModel):
     href: str = ""
+    next: str = ""  # 分页下一页路径
     data: list[RelationshipData] = Field(default_factory=list)
 
 

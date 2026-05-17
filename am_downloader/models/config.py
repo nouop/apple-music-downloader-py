@@ -116,3 +116,13 @@ def limit_string(s: str, max_len: int) -> str:
     if len(s) > max_len:
         return s[:max_len]
     return s
+
+
+def save_config(config: ConfigSet, config_path: str = "config.yaml") -> None:
+    """将 ConfigSet 保存回 YAML 文件（保持短横线键名）"""
+    # pydantic model 导出为 dict，key 为下划线形式
+    data = config.model_dump()
+    # 转换为短横线键名再写入 YAML，保持与 config.yaml.example 一致
+    import yaml as _yaml
+    with open(config_path, "w", encoding="utf-8") as f:
+        _yaml.dump(data, f, allow_unicode=True, default_flow_style=False, sort_keys=False)

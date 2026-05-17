@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Apple Music Downloader</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎵</text></svg>">
+<style>
+:root {
+  --bg: #000;
+  --surface: #111;
+  --card: #1a1a2e;
+  --border: #2a2a3e;
+  --text: #fff;
+  --text2: #888;
+  --text3: #555;
+  --accent: #ff2d55;
+  --blue: #007aff;
+  --green: #30d158;
+  --orange: #ff9500;
+  --purple: #af52de;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse at 30% 20%, rgba(255,45,85,0.03) 0%, transparent 50%),radial-gradient(ellipse at 70% 80%, rgba(0,122,255,0.03) 0%, transparent 50%);pointer-events:none;z-index:0}
+#app{position:relative;z-index:1;max-width:1100px;margin:0 auto;padding:24px 20px 80px}
+
+/* ── Header ── */
+.header{display:flex;align-items:center;justify-content:space-between;padding:16px 0;margin-bottom:28px;flex-wrap:wrap;gap:16px}
+.logo{display:flex;align-items:center;gap:12px;font-size:22px;font-weight:800;letter-spacing:-0.5px}
+.logo-icon{width:40px;height:40px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--purple));display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 8px 24px rgba(255,45,85,0.2)}
+.logo-text span{background:linear-gradient(135deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+
+/* ── Nav Tabs ── */
+.nav{display:flex;gap:4px;background:var(--card);padding:4px;border-radius:12px;border:1px solid var(--border)}
+.nav-btn{position:relative;padding:8px 16px;border:none;background:none;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;border-radius:10px;transition:var(--transition);font-family:var(--font);white-space:nowrap}
+.nav-btn:hover{color:var(--text)}
+.nav-btn.active{color:var(--text);background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,0.3)}
+.nav-btn .badge{position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;border-radius:9px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;padding:0 5px}
+
+/* ── Main Layout ── */
+.main-grid{display:flex;flex-direction:column;gap:20px}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:24px;backdrop-filter:blur(20px);transition:var(--transition)}
+.card-header{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.card-header h2{font-size:18px;font-weight:700}
+.card-header .icon{font-size:20px}
+
+/* ── Input Area ── */
+.input-wrapper{position:relative;display:flex;gap:10px;flex-wrap:wrap}
+.input-wrapper input{flex:1;min-width:240px;padding:14px 18px;background:var(--surface);border:2px solid var(--border);border-radius:12px;color:var(--text);font-size:15px;font-family:var(--font);outline:none;transition:var(--transition)}
+.input-wrapper input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(0,122,255,0.1)}
+.input-wrapper input::placeholder{color:var(--text3)}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:12px 22px;border:none;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--font);transition:var(--transition);white-space:nowrap;position:relative;overflow:hidden}
+.btn::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,0.1);opacity:0;transition:opacity 0.2s}
+.btn:hover::after{opacity:1}
+.btn:active{transform:scale(0.97)}
+.btn-primary{background:var(--blue);color:#fff}
+.btn-danger{background:var(--accent);color:#fff}
+.btn-green{background:var(--green);color:#000}
+.btn-outline{background:transparent;border:2px solid var(--border);color:var(--text)}
+.btn-outline:hover{border-color:var(--text2)}
+.btn-sm{padding:6px 12px;font-size:12px;border-radius:8px}
+.btn:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+.btn:disabled::after{display:none}
+
+/* ── Quality Pills ── */
+.quality-pills{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+.quality-pill{flex:1;min-width:100px;padding:10px 14px;border:2px solid var(--border);background:var(--surface);color:var(--text2);border-radius:10px;cursor:pointer;font-size:13px;font-weight:600;text-align:center;transition:var(--transition);font-family:var(--font)}
+.quality-pill:hover{border-color:var(--text3);color:var(--text)}
+.quality-pill.active{border-color:transparent;color:#000}
+.quality-pill.lossless.active{background:linear-gradient(135deg,#30d158,#28a745)}
+.quality-pill.atmos.active{background:linear-gradient(135deg,#af52de,#7b2ff7)}
+.quality-pill.aac.active{background:linear-gradient(135deg,#007aff,#0062cc)}
+
+/* ── Album Preview ── */
+.album-preview{display:flex;gap:20px;align-items:center;padding:20px;background:var(--surface);border-radius:var(--radius);margin-top:16px;flex-wrap:wrap}
+.album-preview img{width:120px;height:120px;border-radius:12px;object-fit:cover;box-shadow:0 8px 24px rgba(0,0,0,0.4);flex-shrink:0}
+.album-info{flex:1;min-width:200px}
+.album-info .title{font-size:20px;font-weight:700;margin-bottom:4px}
+.album-info .artist{font-size:15px;color:var(--text2);margin-bottom:8px}
+.album-info .meta{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--text2)}
+.album-info .meta span{display:flex;align-items:center;gap:4px}
+
+/* ── Track Selection Checkboxes ── */
+.track-list{margin-top:12px;max-height:300px;overflow-y:auto}
+.track-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;cursor:pointer;transition:background 0.15s;font-size:14px}
+.track-item:hover{background:var(--border)}
+.track-item input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue);cursor:pointer}
+.track-item .num{color:var(--text3);width:24px;text-align:right;font-size:13px;flex-shrink:0}
+
+/* ── Search Results ── */
+.search-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;margin-top:16px}
+.result-card{display:flex;gap:14px;padding:14px;background:var(--surface);border-radius:12px;cursor:pointer;border:2px solid transparent;transition:var(--transition);align-items:center}
+.result-card:hover{background:var(--card);border-color:var(--border)}
+.result-card.selected{border-color:var(--blue);background:rgba(0,122,255,0.05)}
+.result-card img{width:64px;height:64px;border-radius:8px;object-fit:cover;flex-shrink:0;background:var(--border)}
+.result-card .placeholder{width:64px;height:64px;border-radius:8px;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:28px;flex-shrink:0}
+.result-info{flex:1;min-width:0}
+.result-info .name{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.result-info .detail{font-size:12px;color:var(--text2);margin-top:3px}
+.result-meta{font-size:11px;color:var(--text3);text-align:right;flex-shrink:0}
+
+/* ── Tasks ── */
+.task-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:14px;transition:var(--transition)}
+.task-card:hover{border-color:var(--text3)}
+.task-top{display:flex;align-items:flex-start;gap:14px;margin-bottom:14px}
+.task-icon{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.task-icon.done{background:rgba(48,209,88,0.15)}
+.task-icon.error{background:rgba(255,45,85,0.15)}
+.task-icon.active{background:rgba(0,122,255,0.15);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.5}}
+.task-meta{flex:1;min-width:0}
+.task-meta .title{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-meta .artist{font-size:13px;color:var(--text2);margin-top:2px}
+.task-meta .url-text{font-size:11px;color:var(--text3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.task-badge{font-size:11px;font-weight:700;padding:5px 12px;border-radius:20px;flex-shrink:0}
+.badge-pending{background:#222;color:#666}
+.badge-fetching{background:rgba(175,82,222,0.15);color:var(--purple)}
+.badge-downloading{background:rgba(0,122,255,0.15);color:var(--blue)}
+.badge-processing{background:rgba(255,149,0,0.15);color:var(--orange)}
+.badge-done{background:rgba(48,209,88,0.15);color:var(--green)}
+.badge-error{background:rgba(255,45,85,0.15);color:var(--accent)}
+
+/* ── Progress Bar ── */
+.progress-wrap{margin:8px 0}
+.progress-bar{height:8px;background:var(--border);border-radius:4px;overflow:hidden;position:relative}
+.progress-bar .fill{height:100%;border-radius:4px;transition:width 0.5s var(--transition);background:linear-gradient(90deg,var(--blue),var(--purple));position:relative}
+.progress-bar .fill::after{content:'';position:absolute;top:0;left:0;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.2),transparent);animation:shimmer 1.5s infinite}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.progress-bar .fill.done{background:var(--green)}
+.progress-bar .fill.done::after{display:none}
+.progress-stats{display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-top:6px}
+
+/* ── Track Mini List ── */
+.track-mini-list{display:flex;flex-direction:column;gap:3px;max-height:220px;overflow-y:auto;margin-top:10px;padding-right:4px}
+.track-mini-list::-webkit-scrollbar{width:4px}
+.track-mini-list::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+.track-mini{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;font-size:13px;transition:background 0.15s}
+.track-mini:hover{background:var(--border)}
+.track-mini .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.track-mini .dot.done{background:var(--green)}
+.track-mini .dot.downloading{background:var(--blue);animation:pulse 1s infinite}
+.track-mini .dot.error{background:var(--accent)}
+.track-mini .dot.pending{background:var(--text3)}
+.track-mini .tname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track-mini .tnum{color:var(--text3);font-size:11px;width:20px;text-align:right;flex-shrink:0}
+
+/* ── File List ── */
+.file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.file-card{display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--surface);border-radius:12px;cursor:pointer;border:1px solid transparent;transition:var(--transition)}
+.file-card:hover{background:var(--card);border-color:var(--border)}
+.file-card:active{transform:scale(0.98)}
+.file-type{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;font-weight:700}
+.file-type.m4a{background:rgba(48,209,88,0.15);color:var(--green)}
+.file-type.flac{background:rgba(175,82,222,0.15);color:var(--purple)}
+.file-type.mp3{background:rgba(0,122,255,0.15);color:var(--blue)}
+.file-type.mp4{background:rgba(255,149,0,0.15);color:var(--orange)}
+.file-info{flex:1;min-width:0}
+.file-info .fname{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-info .fsize{font-size:12px;color:var(--text2);margin-top:2px}
+
+/* ── Settings ── */
+.settings-form{display:flex;flex-direction:column;gap:16px;max-width:600px}
+.form-group label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;text-transform:uppercase;letter-spacing:0.5px}
+.form-group input,.form-group select{width:100%;padding:12px 16px;background:var(--surface);border:2px solid var(--border);border-radius:10px;color:var(--text);font-size:14px;font-family:var(--font);outline:none;transition:var(--transition)}
+.form-group input:focus,.form-group select:focus{border-color:var(--blue)}
+.form-row{display:flex;gap:12px;flex-wrap:wrap}
+.form-row .form-group{flex:1;min-width:140px}
+
+/* ── Empty State ── */
+.empty{text-align:center;padding:80px 20px}
+.empty .icon{font-size:56px;margin-bottom:16px;opacity:0.6}
+.empty p{color:var(--text2);font-size:15px}
+.empty .sub{font-size:13px;margin-top:6px;color:var(--text3)}
+
+/* ── Toast ── */
+.toast-container{position:fixed;top:20px;right:20px;z-index:1000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;padding:14px 20px;border-radius:12px;font-size:14px;font-weight:600;backdrop-filter:blur(20px);animation:slideIn 0.35s var(--transition);box-shadow:0 8px 32px rgba(0,0,0,0.4);max-width:380px;display:flex;align-items:center;gap:8px}
+.toast-success{background:rgba(48,209,88,0.9);color:#000}
+.toast-error{background:rgba(255,45,85,0.9);color:#fff}
+.toast-info{background:rgba(0,122,255,0.9);color:#fff}
+@keyframes slideIn{from{transform:translateX(120%);opacity:0}to{transform:translateX(0);opacity:1}}
+
+/* ── Settings / Help ── */
+ol.help-list{color:var(--text2);font-size:14px;line-height:2;padding-left:20px}
+ol.help-list a{color:var(--blue);text-decoration:none}
+ol.help-list a:hover{text-decoration:underline}
+
+/* ── Responsive ── */
+@media(max-width:768px){
+  .header{flex-direction:column;align-items:flex-start}
+  .nav{overflow-x:auto;width:100%}
+  .album-preview{flex-direction:column;align-items:flex-start}
+  .album-preview img{width:80px;height:80px}
+  .search-grid{grid-template-columns:1fr}
+  .file-grid{grid-template-columns:1fr}
+  .input-wrapper{flex-direction:column}
+  .quality-pills{flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+<header class="header">
+  <div class="logo">
+    <div class="logo-icon">♪</div>
+    <div class="logo-text">Apple Music <span>Downloader</span></div>
+  </div>
+  <nav class="nav">
+    <button class="nav-btn" :class="{active:tab==='download'}" @click="tab='download'">📥 Download</button>
+    <button class="nav-btn" :class="{active:tab==='search'}" @click="tab='search'">🔍 Search</button>
+    <button class="nav-btn" :class="{active:tab==='tasks'}" @click="tab='tasks'">
+      📋 Tasks <span class="badge" v-if="activeCount">{{ activeCount }}</span>
+    </button>
+    <button class="nav-btn" :class="{active:tab==='files'}" @click="tab='files'">💾 Files</button>
+    <button class="nav-btn" :class="{active:tab==='settings'}" @click="tab='settings'">⚙️</button>
+  </nav>
+</header>
+
+<!-- ═══ Download Tab ═══ -->
+<div v-if="tab==='download'" class="main-grid">
+  <div class="card">
+    <div class="card-header"><span class="icon">🔗</span><h2>Paste Apple Music URL</h2></div>
+    <div class="input-wrapper">
+      <input v-model="dlUrl" @keyup.enter="submitDownload"
+             placeholder="https://music.apple.com/us/album/..." />
+      <button class="btn btn-primary" @click="submitDownload" :disabled="!dlUrl||dlBusy">
+        {{ dlBusy ? '⏳ Loading...' : '▶ Download' }}
+      </button>
+    </div>
+    <div class="quality-pills" v-if="dlUrl">
+      <button class="quality-pill lossless" :class="{active:dlQuality==='lossless'}" @click="dlQuality='lossless'">🔊 Lossless (ALAC)</button>
+      <button class="quality-pill atmos" :class="{active:dlQuality==='atmos'}" @click="dlQuality='atmos'">🌐 Dolby Atmos</button>
+      <button class="quality-pill aac" :class="{active:dlQuality==='aac'}" @click="dlQuality='aac'">🎧 AAC-LC 256kbps</button>
+    </div>
+
+    <!-- URL Preview -->
+    <div class="album-preview" v-if="preview">
+      <img v-if="preview.cover_url" :src="preview.cover_url.replace('{w}x{h}','400x400')" />
+      <div v-else style="width:120px;height:120px;border-radius:12px;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:40px;flex-shrink:0">🎵</div>
+      <div class="album-info">
+        <div class="title">{{ preview.title || 'Loading...' }}</div>
+        <div class="artist">{{ preview.artist }}</div>
+        <div class="meta">
+          <span>🎵 {{ preview.track_count }} tracks</span>
+          <span>📀 {{ preview.type }}</span>
+          <span v-if="preview.storefront">🌍 {{ preview.storefront.toUpperCase() }}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Track Selection -->
+    <div class="track-list" v-if="preview&&preview.tracks&&preview.tracks.length">
+      <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;font-size:13px;color:var(--text2);border-bottom:1px solid var(--border);margin-bottom:4px">
+        <span style="cursor:pointer;color:var(--blue);font-weight:600" @click="toggleAllTracks">
+          {{ allSelected ? 'Deselect All' : 'Select All' }}
+        </span>
+        <span>· Choose tracks to download (default: all)</span>
+      </div>
+      <div v-for="(t,i) in preview.tracks" :key="t.id" class="track-item" @click="toggleTrack(i)">
+        <input type="checkbox" :checked="trackSelection[i]" @click.stop />
+        <span class="num">{{ String(i+1).padStart(2,'0') }}</span>
+        <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ t.name }}</span>
+        <span style="font-size:11px;color:var(--text3)">{{ Math.floor(t.duration/1000) }}s</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Search Tab ═══ -->
+<div v-if="tab==='search'" class="main-grid">
+  <div class="card">
+    <div class="card-header"><span class="icon">🔍</span><h2>Search Apple Music</h2></div>
+    <div class="input-wrapper">
+      <input v-model="searchQ" @keyup.enter="doSearch" placeholder="Search albums, songs, artists..." />
+      <button class="btn btn-primary" @click="doSearch" :disabled="!searchQ||searching">🔍 Search</button>
+    </div>
+    <div class="quality-pills" style="margin-top:10px">
+      <button class="quality-pill" :class="{active:searchType==='album'}" @click="searchType='album';doSearch()">Albums</button>
+      <button class="quality-pill" :class="{active:searchType==='song'}" @click="searchType='song';doSearch()">Songs</button>
+      <button class="quality-pill" :class="{active:searchType==='artist'}" @click="searchType='artist';doSearch()">Artists</button>
+    </div>
+  </div>
+  <div class="search-grid" v-if="results.length">
+    <div v-for="(r,i) in results" :key="r.id" class="result-card" :class="{selected:selectedIdx===i}" @click="selectResult(i)">
+      <img v-if="r.cover_url" :src="r.cover_url.replace('{w}x{h}','120x120')" />
+      <div v-else class="placeholder">🎵</div>
+      <div class="result-info">
+        <div class="name">{{ r.name }}</div>
+        <div class="detail">{{ r.artist }}</div>
+        <div class="detail" v-if="r.release_date">{{ r.release_date.slice(0,4) }}</div>
+      </div>
+      <div class="result-meta" v-if="r.track_count">{{ r.track_count }} ♪</div>
+    </div>
+  </div>
+  <div class="empty" v-if="searched&&!results.length">
+    <div class="icon">🔍</div><p>No results found</p><p class="sub">Try a different keyword</p>
+  </div>
+  <div style="text-align:center" v-if="selectedIdx!==null">
+    <button class="btn btn-primary" @click="downloadFromSearch">▶ Download "{{ results[selectedIdx].name }}"</button>
+  </div>
+</div>
+
+<!-- ═══ Tasks Tab ═══ -->
+<div v-if="tab==='tasks'" class="main-grid">
+  <div class="empty" v-if="!tasks.length">
+    <div class="icon">📋</div><p>No download tasks yet</p>
+    <p class="sub">Paste an Apple Music URL in the Download tab</p>
+  </div>
+  <div v-for="task in tasks" :key="task.task_id" class="task-card">
+    <div class="task-top">
+      <div class="task-icon" :class="{done:task.status==='done',error:task.status==='error',active:task.status==='downloading'||task.status==='processing'||task.status==='fetching'}">
+        <template v-if="task.status==='done'">✅</template>
+        <template v-else-if="task.status==='error'">❌</template>
+        <template v-else>⏳</template>
+      </div>
+      <div class="task-meta">
+        <div class="title">{{ task.title || task.url }}</div>
+        <div class="artist">{{ task.artist }}</div>
+        <div class="url-text">{{ task.url }}</div>
+      </div>
+      <div :class="'task-badge badge-'+task.status">{{ badgeLabel(task.status) }}</div>
+    </div>
+    <div class="progress-wrap" v-if="task.total_tracks">
+      <div class="progress-bar">
+        <div class="fill" :class="{done:task.status==='done'}" :style="{width:pct(task)+'%'}"></div>
+      </div>
+      <div class="progress-stats">
+        <span>✅ {{ task.completed_tracks }} / {{ task.total_tracks }}</span>
+        <span v-if="task.error_tracks">❌ {{ task.error_tracks }} failed</span>
+        <span>{{ pct(task) }}%</span>
+      </div>
+    </div>
+    <div class="track-mini-list" v-if="task.tracks&&task.tracks.length">
+      <div v-for="t in task.tracks" :key="t.track_id" class="track-mini">
+        <div class="dot" :class="t.status"></div>
+        <span class="tnum">{{ String(t.track_num).padStart(2,'0') }}</span>
+        <span class="tname">{{ t.track_name }}</span>
+        <span style="font-size:11px;color:var(--text3)" v-if="t.status==='downloading'">{{ Math.round(t.progress) }}%</span>
+        <span v-if="t.status==='error'&&t.error" style="font-size:11px;color:var(--accent);max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-left:8px;cursor:pointer" :title="t.error">
+          ⚠ {{ t.error }}
+        </span>
+      </div>
+      <!-- Error summary when all tracks failed -->
+      <div v-if="task.status==='error'&&task.error_tracks===task.total_tracks" style="margin-top:8px;padding:8px 12px;background:rgba(255,45,85,0.1);border-radius:8px;font-size:13px;color:var(--accent)">
+        ⚠ All tracks failed. Check token/storefront settings or the download URL.
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px" v-if="task.status==='downloading'||task.status==='fetching'">
+      <button class="btn btn-danger btn-sm" @click="cancelTask(task.task_id)">✕ Cancel</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:14px" v-if="task.status==='done'||task.status==='error'">
+      <button class="btn btn-outline btn-sm" @click="removeTask(task.task_id)">🗑 Remove</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ Files Tab ═══ -->
+<div v-if="tab==='files'" class="main-grid">
+  <div class="card-header"><span class="icon">💾</span><h2>Downloaded Files</h2></div>
+  <div class="file-grid" v-if="files.length">
+    <div v-for="f in files" :key="f.path" class="file-card" @click="downloadFile(f)" :title="'Click to download: '+f.name">
+      <div class="file-type" :class="f.name.split('.').pop()">
+        {{ f.name.split('.').pop().toUpperCase() }}
+      </div>
+      <div class="file-info">
+        <div class="fname">{{ f.name }}</div>
+        <div class="fsize">{{ f.size_human }}</div>
+      </div>
+      <span style="font-size:18px;color:var(--text3);flex-shrink:0">⬇</span>
+    </div>
+  </div>
+  <div class="empty" v-if="!files.length&&filesLoaded">
+    <div class="icon">📁</div><p>No downloaded files yet</p>
+    <p class="sub">Completed downloads appear here — click to download</p>
+  </div>
+</div>
+
+<!-- ═══ Settings Tab ═══ -->
+<div v-if="tab==='settings'" class="main-grid">
+  <div class="card">
+    <div class="card-header"><span class="icon">⚙️</span><h2>Configuration</h2></div>
+    <div class="settings-form">
+      <div class="form-group">
+        <label>Media User Token (required)</label>
+        <input v-model="cfg.media_user_token" type="password" placeholder="Paste your token from music.apple.com cookies..." />
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>Storefront</label>
+          <select v-model="cfg.storefront">
+            <option value="us">🇺🇸 United States (us)</option>
+            <option value="jp">🇯🇵 Japan (jp)</option>
+            <option value="gb">🇬🇧 United Kingdom (gb)</option>
+            <option value="cn">🇨🇳 China (cn)</option>
+            <option value="kr">🇰🇷 Korea (kr)</option>
+            <option value="de">🇩🇪 Germany (de)</option>
+            <option value="fr">🇫🇷 France (fr)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Wrapper Port</label>
+          <input v-model="cfg.decrypt_m3u8_port" placeholder="127.0.0.1:10020" />
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button class="btn btn-primary" @click="saveCfg">💾 Save</button>
+        <button class="btn btn-outline" @click="testConn">🔗 Test Connection</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="icon">📖</span><h2>How to get your token</h2></div>
+    <ol class="help-list">
+      <li>Open <a href="https://music.apple.com" target="_blank">music.apple.com</a> in your browser</li>
+      <li>Sign in with your Apple Music account</li>
+      <li>Open Developer Tools (F12) → Application tab</li>
+      <li>Find <strong>Cookies</strong> → <code>media-user-token</code></li>
+      <li>Copy the value and paste it above</li>
+    </ol>
+  </div>
+</div>
+
+<div class="toast-container">
+  <div v-for="t in toasts" :key="t.id" :class="'toast toast-'+t.type">{{ t.icon }} {{ t.msg }}</div>
+</div>
+
+</div>
+
+<script>
+const {createApp,ref,computed,watch,onMounted,onUnmounted}=Vue;
+
+createApp({setup(){
+const API='/api';
+const tab=ref('download');
+
+// Download
+const dlUrl=ref('');const dlQuality=ref('lossless');const dlBusy=ref(false);
+const preview=ref(null);const trackSelection=ref({});
+const allSelected=computed(()=>{
+  const ts=preview.value?.tracks||[];
+  return ts.length>0&&ts.every((_,i)=>trackSelection.value[i]!==false);
+});
+
+// Search
+const searchQ=ref('');const searchType=ref('album');
+const searching=ref(false);const searched=ref(false);
+const results=ref([]);const selectedIdx=ref(null);
+
+// Tasks + Files
+const tasks=ref([]);const files=ref([]);const filesLoaded=ref(false);
+const activeCount=computed(()=>tasks.value.filter(t=>['pending','fetching','downloading','processing'].includes(t.status)).length);
+
+// Config
+const cfg=ref({media_user_token:'',storefront:'us',decrypt_m3u8_port:'127.0.0.1:10020'});
+
+// Toast
+const toasts=ref([]);let tid=0;
+function toast(msg,type='info',icon=''){
+  const id=++tid;
+  const icons={success:'✅',error:'❌',info:'ℹ️'};
+  toasts.value.push({id,msg,type,icon:icon||icons[type]||'ℹ️'});
+  setTimeout(()=>toasts.value=toasts.value.filter(t=>t.id!==id),3500);
+}
+
+// API helper
+async function api(method,path,body){
+  const o={method,headers:{'Content-Type':'application/json'}};
+  if(body)o.body=JSON.stringify(body);
+  const r=await fetch(API+path,o);
+  if(!r.ok){const e=await r.json().catch(()=>({detail:r.statusText}));throw new Error(e.detail||r.statusText);}
+  return r.json();
+}
+
+// Watch URL → fetch preview
+watch(dlUrl,async u=>{
+  if(u&&u.includes('music.apple.com')){
+    try{
+      const r=await api('GET','/parse-url?url='+encodeURIComponent(u));
+      preview.value=r.data;
+      trackSelection.value={};
+      (r.data?.tracks||[]).forEach((_,i)=>trackSelection.value[i]=true);
+    }catch{preview.value=null;trackSelection.value={};}
+  }else{preview.value=null;trackSelection.value={};}
+});
+
+function toggleTrack(i){trackSelection.value[i]=!trackSelection.value[i];}
+function toggleAllTracks(){
+  const ts=preview.value?.tracks||[];
+  const v=!allSelected.value;
+  ts.forEach((_,i)=>trackSelection.value[i]=v);
+}
+
+async function submitDownload(){
+  if(!dlUrl.value||dlBusy.value)return;
+  dlBusy.value=true;
+  try{
+    const ts=preview.value?.tracks;
+    const sel=ts?Object.entries(trackSelection.value).filter(([_,v])=>v).map(([k])=>parseInt(k)+1):null;
+    const body={url:dlUrl.value,quality:dlQuality.value};
+    if(sel&&sel.length<ts.length)body.select_tracks=sel;
+    await api('POST','/download',body);
+    toast('Download started!','success');
+    dlUrl.value='';preview.value=null;trackSelection.value={};
+    await loadTasks();tab.value='tasks';
+  }catch(e){toast(e.message,'error');}
+  dlBusy.value=false;
+}
+
+// Search
+async function doSearch(){
+  if(!searchQ.value)return;
+  searching.value=true;
+  try{
+    const r=await api('POST','/search',{query:searchQ.value,search_type:searchType.value,limit:20});
+    results.value=r.items||[];selectedIdx.value=null;searched.value=true;
+  }catch(e){toast(e.message,'error');}
+  searching.value=false;
+}
+function selectResult(i){selectedIdx.value=selectedIdx.value===i?null:i;}
+async function downloadFromSearch(){
+  if(selectedIdx.value===null)return;
+  const item=results.value[selectedIdx.value];
+  if(!item.url){toast('No URL available','error');return;}
+  try{
+    await api('POST','/download',{url:item.url,quality:dlQuality.value});
+    toast('Download started!','success');
+    tab.value='tasks';selectedIdx.value=null;await loadTasks();
+  }catch(e){toast(e.message,'error');}
+}
+
+// Tasks
+async function loadTasks(){try{const r=await api('GET','/download/tasks');tasks.value=r.tasks||[];}catch{}}
+async function cancelTask(tid){try{await api('POST','/download/tasks/'+tid+'/cancel');toast('Cancelled','info');}catch(e){toast(e.message,'error');}}
+async function removeTask(tid){try{await api('DELETE','/download/tasks/'+tid);toast('Removed','info');await loadTasks();}catch(e){toast(e.message,'error');}}
+function pct(t){if(!t.total_tracks)return 0;return Math.round(t.completed_tracks/t.total_tracks*100);}
+function badgeLabel(s){
+  return{pending:'Queued',fetching:'Fetching...',downloading:'Downloading',processing:'Processing',done:'Completed ✅',error:'Error ❌'}[s]||s;
+}
+
+// Files
+async function loadFiles(){try{const r=await api('GET','/downloads');files.value=r.data||[];filesLoaded.value=true;}catch{}}
+function downloadFile(f){
+  const a=document.createElement('a');
+  a.href=API+'/downloads/file?path='+encodeURIComponent(f.path);
+  a.download=f.name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+  toast('Downloading: '+f.name,'success');
+}
+
+// Config
+async function loadCfg(){
+  try{
+    const r=await api('GET','/config');
+    cfg.value.media_user_token=r.media_user_token||'';
+    cfg.value.storefront=r.storefront||'us';
+    cfg.value.decrypt_m3u8_port=r.decrypt_m3u8_port||'127.0.0.1:10020';
+  }catch{}
+}
+async function saveCfg(){try{await api('PUT','/config',cfg.value);toast('Config saved!','success');}catch(e){toast(e.message,'error');}}
+async function testConn(){
+  try{
+    const r=await api('GET','/health');
+    toast('Connected! Storefront: '+(r.data?.storefront||'us')+(r.data?.token_configured?' | Token: ✅':' | Token: ❌'),r.data?.token_configured?'success':'error');
+  }catch(e){toast('Connection failed: '+e.message,'error');}
+}
+
+// WebSocket for real-time progress
+let ws=null;let wsTimer=null;
+function connectWS(){
+  if(ws&&ws.readyState===WebSocket.OPEN)return;
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(proto+'://'+location.host+'/ws');
+  ws.onopen=()=>{
+    ws.send(JSON.stringify({type:'ping'}));
+    wsTimer=setInterval(()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'ping'}));},25000);
+  };
+  ws.onmessage=e=>{
+    try{
+      const m=JSON.parse(e.data);
+      if(m.type==='task_update'&&m.data){
+        const idx=tasks.value.findIndex(t=>t.task_id===m.data.task_id);
+        if(idx>=0)tasks.value[idx]=m.data;
+      }
+    }catch{}
+  };
+  ws.onclose=()=>{clearInterval(wsTimer);setTimeout(connectWS,3000);};
+  ws.onerror=()=>ws?.close();
+}
+
+// Lifecycle
+let poll=null;
+onMounted(()=>{
+  loadTasks();loadCfg();loadFiles();connectWS();
+  poll=setInterval(()=>{loadTasks();loadFiles();},5000);
+});
+onUnmounted(()=>{clearInterval(poll);clearInterval(wsTimer);ws?.close();});
+
+return{
+  tab,dlUrl,dlQuality,dlBusy,preview,trackSelection,allSelected,toggleTrack,toggleAllTracks,submitDownload,
+  searchQ,searchType,searching,searched,results,selectedIdx,selectResult,downloadFromSearch,doSearch,
+  tasks,activeCount,cancelTask,removeTask,pct,badgeLabel,
+  files,filesLoaded,downloadFile,
+  cfg,saveCfg,testConn,toasts,
+};
+}}).mount('#app');
+</script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-# Apple Music Downloader — Docker 镜像
+# Apple Music Downloader — Docker 镜像（Web Server + CLI）
 
 FROM python:3.12-slim AS builder
 
@@ -17,10 +17,17 @@ RUN pip install --no-cache-dir poetry && \
     poetry config virtualenvs.create false && \
     poetry install --no-dev --no-interaction --no-ansi
 
-# 复制源码
+# 复制源码 + 前端
 COPY am_downloader/ ./am_downloader/
 COPY cmd/ ./cmd/
+COPY frontend/ ./frontend/
 
-# 入口
-ENTRYPOINT ["python", "-m", "am_downloader.cli"]
-CMD ["--help"]
+# 创建下载目录
+RUN mkdir -p "AM-DL downloads" "AM-DL-Atmos downloads" "AM-DL-AAC downloads" "AM-DL-MV downloads"
+
+# Web 服务端口
+EXPOSE 8000
+
+# 默认启动 Web 服务器
+ENTRYPOINT ["python", "-m", "am_downloader.server"]
+CMD ["--host", "0.0.0.0", "--port", "8000"]

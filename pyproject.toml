@@ -24,6 +24,8 @@ protobuf = "^5.29.0"
 cryptography = "^44.0.0"
 lxml = "^5.3.0"
 mutagen = "^1.47.0"
+fastapi = "^0.115.0"
+uvicorn = { version = "^0.30.0", extras = ["standard"] }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.0"
@@ -34,6 +36,7 @@ mypy = "^1.14.0"
 
 [tool.poetry.scripts]
 am-dl = "am_downloader.cli:main"
+am-dl-web = "am_downloader.server:main"
 alacfix = "cmd.alacfix:main"
 
 [tool.ruff]
